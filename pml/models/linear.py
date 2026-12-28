@@ -1,10 +1,10 @@
 """Linear models, this is a subclass"""
-import mathutils.sigmoid as sigmoid
 import numpy as np
-import solvers.linear as ls
+import pml.mathutils.sigmoid as sigmoid
+import pml.solvers.linear as ls
 from functools import wraps
-from models import LinearMixin
-from solvers import fminfunc
+from pml.models import LinearMixin
+from pml.solvers import fminfunc
 
 # suppress RuntimeWarning: overflow encountered due to NaN
 np.seterr(divide='ignore', invalid='ignore')
@@ -41,8 +41,9 @@ def fitdata(func):
         elif len(args) < 3:  # we need at least X and y to fit data
             raise Exception("Invalid arguments for pre-fitting data")
 
-        # check if class is fitted if not call prefit else pass through
-        if not klass.fitted or refit:  # call base linear class _pre_fit method
+        # training always starts from the data it is given, everything else
+        # only needs a prefit if the class is not fitted yet
+        if func.__name__ == 'train' or not klass.fitted or refit:  # call base linear class _pre_fit method
             xargs[1], xargs[2] = klass.pre_fit(X, y, theta)
 
         return func(*xargs, **kwargs)
@@ -146,7 +147,7 @@ class Linear(LinearMixin):
         elif self.solver == 'normal':
             self.theta_ = ls.linear_leastsquares(X, y)
 
-    def predict(self, X, sum=False):
+    def predict(self, X=None, sum=False):
         """
         Predict outcomes using a linear model against training data
         :param X: array-like Array[n_samples, n_features] Training data
@@ -157,23 +158,7 @@ class Linear(LinearMixin):
         if not self.fitted:
             raise RuntimeError("Instance is currently not fitted")
 
-        if X is not None:
-            # Always cast target param X to a numpy array
-            X = np.array(X)
-            X.reshape((X.shape[0], -1))
-        elif self.X_data is not None and X is None:
-            X = self.X_data
-        else:
-            raise Exception(
-                "Unable to qualify training data X for predictions")
-
-        if self.normalize:  # predict based on scaled normalized values
-            X = self.predictN(X)
-        else:
-            if self.include_bias:
-                # if 0-dim array we need to add bias if necessary
-                if len(X.shape) != 2:  # insert col ones on axis 0
-                    X = np.insert(X, 0, 1, axis=0)
+        X = self.prepare(X)
 
         if sum:
             # hypothesis in linear model: h_theta(x) = theta_zero + theta_one *
@@ -267,14 +252,14 @@ class Logistic(LinearMixin):
         return hX
 
     @fitdata
-    def train(self, X, y, theta=None, lambda_r=0, **kwargs):
+    def train(self, X, y, theta=None, lambda_r=None, **kwargs):
         """
         Fit training data against a linear regression model. Train data to make
         predictions.
         :param X: array-like Array[n_samples, n_features] Training data
         :param y: np.ndarray Vector[n_samples] Training labels
         :param theta: array-like Vector[n_features] coefficient parameters
-        :param lambda_r: integer Regularization parameter to reduce over-fitting
+        :param lambda_r: Regularization parameter to reduce over-fitting. (Default: value given to the constructor)
         :param fmin: True use Newton-Gauss minimization function
         :return: Integer minimized cost
         """
@@ -286,6 +271,7 @@ class Logistic(LinearMixin):
         alpha = kwargs.get("alpha", 0.001)
         iterations = kwargs.get("iterations", self.iterations)
         fmin = kwargs.get("fmin", True)
+        lambda_r = self.lambda_r if lambda_r is None else lambda_r
 
         # ensure alpha (learning rate) conforms to 0.001 < alpha < 10
         if ALPHA_MIN < alpha < ALPHA_MAX:
@@ -297,16 +283,18 @@ class Logistic(LinearMixin):
 
         if self.multiclass:
             self.theta_ = self.one_vs_all(
-                X, y, self.theta_, self.num_of_labels)
+                X, y, self.theta_, self.num_of_labels,
+                iterations=iterations, lambda_r=lambda_r)
         else:  # check solver type
             if fmin:  # default choice
-                self.theta, self.grad_ = fminfunc(self.cost, X, y,
-                                                  self.theta_, alpha=alpha,
-                                                  max_iter=iterations,
-                                                  lambda_r=lambda_r)
+                self.theta_, self.grad_ = fminfunc(self.cost, X, y,
+                                                   self.theta_, alpha=alpha,
+                                                   max_iter=iterations,
+                                                   lambda_r=lambda_r)
             else:  # this can be used but should not for logistic
                 self.theta_, self.grad_ = ls.gradient_descent(
-                    X, y, self.theta_, linearclass=self, alpha=alpha, max_iter=iterations)
+                    X, y, self.theta_, linearclass=self, alpha=alpha,
+                    max_iter=iterations, lambda_r=lambda_r)
 
     def predict(self, X=None, sum=False):
         """
@@ -319,23 +307,7 @@ class Logistic(LinearMixin):
         if not self.fitted:
             raise RuntimeError("Instance is currently not fitted")
 
-        if X is not None:
-            # Always cast target param X to a numpy array
-            X = np.array(X)
-            X.reshape((X.shape[0], -1))
-        elif self.X_data is not None and X is None:
-            X = self.X_data
-        else:
-            raise Exception(
-                "Unable to qualify training data X for predictions")
-
-        if self.include_bias:
-            # if 0-dim array we need to add bias if necessary
-            if len(X.shape) != 2:  # insert col ones on axis 0
-                X = np.insert(X, 0, 1, axis=0)
-            elif X.shape[1] < self.theta_.shape[1]:
-                cols = self.theta_.shape[1] - X.shape[1]
-                X = np.insert(X, 0, cols, axis=1)
+        X = self.prepare(X)
 
         if self.multiclass:  # use ova prediction
             return self.predictOVA(X)
@@ -343,15 +315,11 @@ class Logistic(LinearMixin):
             if sum:
                 # hypothesis in linear model: h_theta(x) = theta_zero +
                 # theta_one * x_one as sum
-                return np.sum(
-                    self._hypothesize(
-                        X, self.theta_[
-                            :X.shape[0]])).astype(
-                    np.float32)
+                return np.sum(self._hypothesize(X, self.theta_)).astype(np.float32)
             else:
                 # hypothesis in linear model: h_theta(x) = theta_zero +
                 # theta_one * x_one as vector
                 return (
                     self._hypothesize(
                         X, self.theta_) > sigmoid.sigmoid(0)).astype(
-                    np.int)
+                    int)
