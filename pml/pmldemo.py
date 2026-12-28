@@ -1,20 +1,30 @@
 """Main"""
 
-import data.loader as data
-import preprocessing
-import models.linear as linear
+import os
+
+import pml.data.loader as data
+import pml.models.linear as linear
+import pml.preprocessing as preprocessing
+
+SAMPLES = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'samples')
+
+
+def sample(file_name):
+    """Full path of a sample data file"""
+
+    return os.path.join(SAMPLES, file_name)
 
 
 def demo_preprocessing():
 
-    X, y = data.load_data(source='samples/sample_data4.txt', columns=3, features=[1, 2])
+    X, y = data.load_data(source=sample('sample_data4.txt'), columns=3, features=[1, 2])
     preprocessor = preprocessing.PolyFeatures(degrees=2)
     preprocessor.mapfeatures(X)
     print("done")
 
 def demo_newmultilinear():
 
-    X, y = data.load_data(source='samples/sample_data2.txt', columns=3, features=[1,2])
+    X, y = data.load_data(source=sample('sample_data2.txt'), columns=3, features=[1,2])
     linear_model = linear.Linear(solver='linear', normalize=True, max_iter=1500)
     linear_model.train(X, y, alpha=0.01)
     price1 = linear_model.predict([1650, 3])
@@ -25,7 +35,7 @@ def demo_newmultilinear():
 
 def demo_newlinear():
 
-    X, y = data.load_data(source='samples/sample_data.txt', columns=2, features=1)
+    X, y = data.load_data(source=sample('sample_data.txt'), columns=2, features=1)
     linear_model = linear.Linear(solver='linear', normalize=False, max_iter=1500)
     linear_model.train(X, y, alpha=0.01)
     price1 = linear_model.predict([3.5])*10000
@@ -35,7 +45,7 @@ def demo_newlinear():
 
 def demo_newlogistic():
 
-    X, y = data.load_data(source='samples/sample_data3.txt', columns=3, features=[1,2])
+    X, y = data.load_data(source=sample('sample_data3.txt'), columns=3, features=[1,2])
     logistic_model = linear.Logistic(solver='logistic', normalize=False, max_iter=400)
     logistic_model.train(X, y)
     result = logistic_model.predict([45, 85], sum=True)
@@ -44,7 +54,7 @@ def demo_newlogistic():
 def demo_logisticreg():
 
     import numpy as np
-    X, y = data.load_data(source='samples/sample_data4.txt', columns=3, features=[1,2])
+    X, y = data.load_data(source=sample('sample_data4.txt'), columns=3, features=[1,2])
     logistic_model = linear.Logistic(solver='logistic', normalize=False, max_iter=1500, lambda_r=1)
     # map polynomial features
     preprocessor = preprocessing.PolyFeatures(degrees=6)
@@ -56,14 +66,23 @@ def demo_logisticreg():
 def demo_multiclass():
 
     import numpy as np
-    X, y = data.load_matdata(file_name='samples/ex3data1.mat')
+    X, y = data.load_matdata(file_name=sample('ex3data1.mat'))
     logistic_model = linear.Logistic(solver='logistic', normalize=False, num_of_labels=10, max_iter=50, lambda_r=3)
 
     y = preprocessing.PolyFeatures.zeroalign(y) # <---- original data mapped based on 1-based index not 0 based
     logistic_model.train(X, y, lambda_r=0.1)
 
     pred = logistic_model.predict(X)
-    print('Training Set Accuracy: {}%'.format(np.mean(np.double(pred == y)) * 100))
+    print('Training Set Accuracy: {:.2f}%'.format(np.mean(np.double(pred == y)) * 100))
+
+    # accuracy on the training data is flattering, so also train on 4000
+    # samples and measure on the 1000 the model has never seen
+    order = np.random.RandomState(0).permutation(len(y))
+    train, test = order[:4000], order[4000:]
+    holdout_model = linear.Logistic(solver='logistic', num_of_labels=10, max_iter=50)
+    holdout_model.train(X[train], y[train], lambda_r=0.1)
+    print('Accuracy on 4000 training samples: {:.2f}%'.format(np.mean(holdout_model.predict(X[train]) == y[train]) * 100))
+    print('Accuracy on 1000 unseen data samples: {:.2f}%'.format(np.mean(holdout_model.predict(X[test]) == y[test]) * 100))
 
     # FIXME: Need to have a common way of calling into cost calc and fit and do the right thing
     # should this be class vars or should they be defined at the methods themselves
@@ -76,10 +95,9 @@ def demo_multiclass():
     print('Gradients: {}'.format(grad))
     print('Expected gradients: {}'.format('0.146561\n -0.548558\n 0.724722\n 1.398003\n'))
 
-if __name__ == '__main__':
+def main():
     """Main function for console application"""
 
-    # plot classification data
     demo_preprocessing()
     demo_newmultilinear()
     demo_newlinear()
@@ -88,3 +106,5 @@ if __name__ == '__main__':
     demo_multiclass()
 
 
+if __name__ == '__main__':
+    main()

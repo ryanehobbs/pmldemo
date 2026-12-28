@@ -23,13 +23,10 @@ def load_data(*args, **kwargs):
     :return:
     """
 
-    if 0 <= 1 < len(args):
-        source = args[0]  # Source URL or file
-    else:
-        source = kwargs.get('source')
-        columns = kwargs.get('columns', None)
-        features = kwargs.get('features', None)
-        headers = kwargs.get('headers', None)
+    source = args[0] if args else kwargs.get('source')  # Source URL or file
+    columns = kwargs.get('columns', None)
+    features = kwargs.get('features', None)
+    headers = kwargs.get('headers', None)
 
     data_frame = pd.read_csv(source, header=headers)
     # get dimensions of loaded data

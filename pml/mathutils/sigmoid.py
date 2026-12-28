@@ -5,7 +5,7 @@ def sigmoid(z):
     Calculate sigmoid function A sigmoid function
     is a mathematical function having an "S"
     shaped curve (sigmoid curve). It is capped
-    by -1 and 1 and crosses 0.5.  Typically used
+    by 0 and 1 and crosses 0.5 at z = 0.  Typically used
     as an activation function
     :param z: z can be a matrix, vector or scalar
     :return: Value between 0 and 1

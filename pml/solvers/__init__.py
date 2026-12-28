@@ -33,7 +33,7 @@ def fmincg(costfunc, X, y, initial_theta, **kwargs):
     max_iter = kwargs.get('max_iter', 400)  # max iterations to process
     max_evals = kwargs.get('max_evals', math.inf)  # max function evaluations
     grad_obj = kwargs.get('grad_obj', False)  # solve the gradient objective equation
-    lambda_r = kwargs.get('lambda_r', 0)  #
+    lambda_r = kwargs.get('lambda_r', 0)  # get the regularization parameter
 
     if np.max(np.size(max_iter)) == 1:
         red = 1
@@ -47,7 +47,7 @@ def fmincg(costfunc, X, y, initial_theta, **kwargs):
     # convert bool type in y ndarray to int values
     y = y.astype(int)
     # call into cost function to set up initial values
-    cost, grad = costfunc(X, y, initial_theta)
+    cost, grad = costfunc(X, y, initial_theta, lambda_r)
     # cost array
     costX = []
     # search direction is steepest
@@ -78,7 +78,7 @@ def fmincg(costfunc, X, y, initial_theta, **kwargs):
         # start the line search
         theta = theta + initial_step1 * search_direction
         # call into cost function
-        cost2, grad2 = costfunc(X, y, theta)
+        cost2, grad2 = costfunc(X, y, theta, lambda_r)
         # calculate new slope
         slope2 = np.dot(grad2.T, search_direction)
         # count epoch
@@ -112,13 +112,13 @@ def fmincg(costfunc, X, y, initial_theta, **kwargs):
                 initial_step2 = max(min(initial_step2, _INT * initial_step3), (1 - _INT) * initial_step3)  # do not accept too close to limits
                 initial_step1 = initial_step1 + initial_step2  # update the step
                 theta += initial_step2 * search_direction
-                cost2, grad2 = costfunc(X, y, theta)
+                cost2, grad2 = costfunc(X, y, theta, lambda_r)
                 M -= 1
                 i = i + (max_iter < 0)  # count epoch
                 slope2 = np.dot(grad2.T, search_direction)
                 initial_step3 = initial_step3 - initial_step2  # z3 is now relative to the location of z2
 
-            if cost2 > cost1 + initial_step1 + _RHO * slope1 or slope2 > -_SIG * slope1:
+            if cost2 > cost1 + initial_step1 * _RHO * slope1 or slope2 > -_SIG * slope1:
                 break  # this is a failure
             elif slope2 > _SIG * slope1:
                 success = 1
@@ -153,7 +153,7 @@ def fmincg(costfunc, X, y, initial_theta, **kwargs):
             # update estimates
             initial_step1 += initial_step2
             theta += initial_step2 * search_direction
-            cost2, grad2 = costfunc(X, y, theta)
+            cost2, grad2 = costfunc(X, y, theta, lambda_r)
             M -= 1
             i = i + (max_iter < 0)  # count epoch
             slope2 = np.dot(grad2.T, search_direction)
@@ -193,13 +193,16 @@ def fmincg(costfunc, X, y, initial_theta, **kwargs):
 
 def fminfunc(costfunc, X, y, initial_theta, **kwargs):
     """
-
-    :param costfunc:
-    :param X:
-    :param y:
-    :param initial_theta:
-    :param kwargs:
-    :return:
+    Minimize a differentiable multivariate function with a BFGS trust region
+    method. Modeled on fminunc from GNU Octave,
+    Copyright (C) 2008-2017 VZLU Prague, a.s. and The Octave Project Developers,
+    licensed under the GNU General Public License version 3 or later.
+    :param costfunc: function called as costfunc(X, y, theta, lambda_r), returns (cost, gradient)
+    :param X: array-like Array[n_samples, n_features] Training data
+    :param y: np.ndarray Vector[n_samples] Training labels
+    :param initial_theta: starting parameters, left unchanged
+    :param kwargs: max_iter, max_evals, lambda_r
+    :return: Tuple (theta, cost)
     """
 
     # key references
@@ -228,7 +231,7 @@ def fminfunc(costfunc, X, y, initial_theta, **kwargs):
     info = 0  # variable that takes on result information
 
     # create a copy of initial theta to be used in calculations
-    theta_cpy = initial_theta[:]
+    theta_cpy = np.array(initial_theta)
     # get row,col shape tuple of initial theta
     theta_sz = initial_theta.shape
     # get the len of elements in initial theta

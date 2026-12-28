@@ -4,7 +4,7 @@ import numbers
 import numpy as np
 import six
 from abc import ABCMeta, abstractmethod
-from solvers import fmincg
+from pml.solvers import fmincg
 
 
 class LinearBase(six.with_metaclass(ABCMeta)):
@@ -23,7 +23,8 @@ class LinearBase(six.with_metaclass(ABCMeta)):
         :param normalize: (Default: False) Scale features in training data if they differ in order of magnitude
         :param solver: Type of solver to use for linear regression calculation
         :param include_bias: (Default: False) include bias column in linear model
-        :param iterations: Number of iterations to perform on training set
+        :param max_iter: Number of iterations to perform on training set
+        :param lambda_r: (Default: 0) Regularization parameter to reduce over-fitting
         """
 
         # solver must be defined else raise exception
@@ -39,6 +40,8 @@ class LinearBase(six.with_metaclass(ABCMeta)):
         self.include_bias = kwargs.get("include_bias", True)
         # Set max iterations to execute min cost routine
         self.iterations = kwargs.get("max_iter", 10)
+        # Default regularization, can be overridden when calling train
+        self.lambda_r = kwargs.get("lambda_r", 0)
 
     def __str__(self):
         """
@@ -132,7 +135,7 @@ class LinearBase(six.with_metaclass(ABCMeta)):
         # refer to subclass to see actual implementation
         return self._hypothesize(X, theta)
 
-    def calculate_cost(self, X, y, theta):
+    def calculate_cost(self, X, y, theta, lambda_r=0):
         """
         Perform cost minimization between training data and labels with weights.  This
         is an objective function that will return the minimized cost based upon
@@ -148,7 +151,7 @@ class LinearBase(six.with_metaclass(ABCMeta)):
         # https://en.m.wikipedia.org/wiki/Template_method_pattern
 
         # refer to subclass to see actual implementation
-        return self.cost(X, y, theta)
+        return self.cost(X, y, theta, lambda_r)
 
     def pre_fit(self, X, y, theta=None):
         """
@@ -167,8 +170,8 @@ class LinearBase(six.with_metaclass(ABCMeta)):
         # check theta params and ensure correct data type
         if isinstance(theta, numbers.Number):
             theta = None
-        elif not isinstance(theta, np.ndarray) and theta is not None:
-            theta = np.array(theta, dtype='f')
+        elif theta is not None:  # copy into a n x 1 vector
+            theta = np.array(theta, dtype=float).reshape(-1, 1)
 
         # initialize parameters (theta) using supplied or set to zero
         if theta is None:
@@ -224,28 +227,29 @@ class LinearMixin(LinearBase):
 
         return self.solver
 
-    def predictN(self, X):
+    def prepare(self, X=None):
         """
-        Method that will perform Normalized prediction.  This method assumes you are passing in
-        an array that matches the count of feature parameters to test against.
-        :param X: array-like Array[n_samples, n_features] Training data
-        :return:
+        Get data ready for prediction, the same way pre_fit does for training:
+        scale it if the model is normalized, then add the bias column.
+        :param X: One sample or Array[n_samples, n_features] of raw features,
+        without the bias column. None uses the data the model was trained on
+        :return: Array[n_samples, n_weights]
         """
 
-        if len(X.shape) != 2:
-            X_sub = X - self.mu_  # 0-dim array (n,)
-        else:
-            X_sub = X[:, 1:] - self.mu_   # n x 1 dim array (n,1)
+        if X is None:
+            return self.X_data  # already scaled and has its bias column
 
-        # divide mean by std_dev
-        X = np.divide(X_sub, self.sigma_)
+        X = np.atleast_2d(np.array(X, dtype=float))  # one sample becomes one row
+        n_features = self.X_data.shape[1] - (1 if self.include_bias else 0)
 
-        if self.include_bias:  # if bias in dataset
-            if len(X.shape) != 2:  # insert col ones on axis 0
-                X = np.insert(X, 0, 1, axis=0)
-            else:  # insert col ones on axis 1
-                # noinspection PyTypeChecker
-                X = np.insert(X, 0, 1, axis=1)
+        if X.shape[1] != n_features:
+            raise ValueError("Expected {} features but got {}".format(n_features, X.shape[1]))
+
+        if self.normalize:
+            X = np.divide(X - self.mu_, self.sigma_)
+
+        if self.include_bias:
+            X = np.insert(X, 0, 1, axis=1)
 
         return X
 
@@ -294,7 +298,8 @@ class LinearMixin(LinearBase):
             theta, _, _ = fmincg(self.cost, X, (y == i),
                                  initial_theta=initial_theta,
                                  alpha=alpha,
-                                 max_iter=iterations)
+                                 max_iter=iterations,
+                                 lambda_r=kwargs.get("lambda_r", 0))
             # set ova_theta i'th element to trained classifier labels
             ova_theta[i, :] = theta.T
 

@@ -1,7 +1,7 @@
 import numpy as np
 import numbers
 from pml import Models
-from models import LinearBase
+from pml.models import LinearBase
 
 def linear_leastsquares(X, y):
     """
@@ -24,7 +24,7 @@ def linear_leastsquares(X, y):
 
     return theta
 
-def gradient_descent(X, y, theta, linearclass, alpha=0.01, max_iter=10):
+def gradient_descent(X, y, theta, linearclass, alpha=0.01, max_iter=10, lambda_r=0):
     """
     Perform gradient descent calculation against training data.
     Gradient descent is a first-order iterative optimization algorithm.
@@ -36,6 +36,7 @@ def gradient_descent(X, y, theta, linearclass, alpha=0.01, max_iter=10):
     :param theta: array-like Vector[n_features] coefficient parameters
     :param alpha: float learning rate parameter. alpha is equal to 1 / C.
     :param max_iter: integer number of iterations for the solver.
+    :param lambda_r: regularization parameter, not applied to the bias term
     :param costfunc: (Optional) function pointer that solver can call to calculate min->cost
     :return: Tuple (theta, grad) theta contains the minimized cost coeffecient, if cost function
     parameter set, grad will contain the historical costs associated with gradient descent calculation
@@ -72,12 +73,14 @@ def gradient_descent(X, y, theta, linearclass, alpha=0.01, max_iter=10):
 
     for i in range(0, max_iter):
         loss = linearclass.calculate_hypothesis(X, theta) - y
-        gradient = np.dot(X.T, loss) / n_samples
+        penalty = lambda_r * theta / n_samples
+        penalty[0] = 0  # do not regularize the bias term
+        gradient = np.dot(X.T, loss) / n_samples + penalty
         theta -= alpha * gradient  # update
         if repr(linearclass) == Models.LINEAR.value:
             cost_gradient[i] = linearclass.calculate_cost(X, y, theta)
         elif repr(linearclass) == Models.LOGISTIC.value:
-            cost_gradient[i], _ = linearclass.calculate_cost(X, y, theta)
+            cost_gradient[i], _ = linearclass.calculate_cost(X, y, theta, lambda_r)
         else:
             raise Exception("Linear model class type unknown '{}' ".format(linearclass))
 
