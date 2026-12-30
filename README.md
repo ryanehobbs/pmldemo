@@ -1,6 +1,6 @@
 # pmldemo
 
-[![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/ryanehobbs/pmldemo/blob/master/pmldemo.ipynb)
+[![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/ryanehobbs/pmldemo/blob/main/pmldemo.ipynb)
 
 Classic machine learning algorithms written from scratch in Python and NumPy, including the optimizers.
 
@@ -28,7 +28,7 @@ The project started with a perceptron and Adaline, which are still in the commit
 
 ## Running it
 
-**In your browser:** [open the notebook in Colab](https://colab.research.google.com/github/ryanehobbs/pmldemo/blob/master/pmldemo.ipynb). There is nothing to install, but you need a Google account. You can also [read it with its results](pmldemo.ipynb) on GitHub.
+**In your browser:** [open the notebook in Colab](https://colab.research.google.com/github/ryanehobbs/pmldemo/blob/main/pmldemo.ipynb). There is nothing to install, but you need a Google account. You can also [read it with its results](pmldemo.ipynb) on GitHub.
 
 **On your computer,** from the repository root:
 
