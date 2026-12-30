@@ -4,7 +4,7 @@ description = "Python Machine Learning Demo"
 
 setup(
     name="pmldemo",
-    version="1.1.0",
+    version="2.0.0",
     description='Python Machine Learning Demo',
     long_description=description,
     url="https://github.com/ryanehobbs/pmldemo",

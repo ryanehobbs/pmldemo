@@ -3,6 +3,7 @@
 import os
 
 import pml.data.loader as data
+import pml.ml.neuralnet as neuralnet
 import pml.models.linear as linear
 import pml.preprocessing as preprocessing
 
@@ -95,6 +96,20 @@ def demo_multiclass():
     print('Gradients: {}'.format(grad))
     print('Expected gradients: {}'.format('0.146561\n -0.548558\n 0.724722\n 1.398003\n'))
 
+def demo_neuralnet():
+
+    import numpy as np
+    X, y = data.load_matdata(file_name=sample('ex3data1.mat'))
+    y = preprocessing.PolyFeatures.zeroalign(y)
+
+    # same split as demo_multiclass, so the two can be compared
+    order = np.random.RandomState(0).permutation(len(y))
+    train, test = order[:4000], order[4000:]
+    network = neuralnet.NeuralNetwork(num_of_labels=10, hidden_layer_size=25, max_iter=200, lambda_r=1, seed=0)
+    network.train(X[train], y[train])
+    print('Neural network accuracy on 4000 training samples: {:.2f}%'.format(np.mean(network.predict(X[train]) == y[train]) * 100))
+    print('Neural network accuracy on 1000 unseen data samples: {:.2f}%'.format(np.mean(network.predict(X[test]) == y[test]) * 100))
+
 def main():
     """Main function for console application"""
 
@@ -104,6 +119,7 @@ def main():
     demo_newlogistic()
     demo_logisticreg()
     demo_multiclass()
+    demo_neuralnet()
 
 
 if __name__ == '__main__':
